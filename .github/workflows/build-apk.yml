@@ -1,3 +1,4 @@
+
 name: Build LeadFinder APK
 
 on:
@@ -17,7 +18,31 @@ jobs:
           sudo apt-get install -y git zip unzip openjdk-17-jdk python3-pip autoconf libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo6 cmake libffi-dev libssl-dev
 
       - name: Install Buildozer
-        run: pip3 install --user "buildozer>=1.5.0" "cython<3"
+        run: |
+          python3 -m pip install --user "buildozer==1.5.0" "cython<3"
+
+      - name: Prefer stable Android Build Tools
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import buildozer.targets.android as android
+
+          source = Path(android.__file__)
+          content = source.read_text()
+
+          old = "            build_tools_versions.append(parse(version))"
+          new = (
+              "            parsed_version = parse(version)\n"
+              "            if not parsed_version.is_prerelease:\n"
+              "                build_tools_versions.append(parsed_version)"
+          )
+
+          if old not in content:
+              raise SystemExit("Buildozer patch target not found")
+
+          source.write_text(content.replace(old, new, 1))
+          print("Stable Build Tools selection enabled")
+          PY
 
       - name: Build APK
         run: ~/.local/bin/buildozer -v android debug
